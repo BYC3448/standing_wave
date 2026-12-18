@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>정상파 형성 시뮬레이션</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: 물리 수업 프로젝터용, 크고 분명하게
+   IDEA 교과서의 'T/4 간격 정상파 그림'이 실제로 움직이는 판
+   PICTURE 세 줄 트랙(파동 A, 파동 B, 합성파)이 첫 화면의 절반 이상
+   COLOUR 흰 바탕, 파랑(A) + 빨강(B) = 보라(합성파)
+   TYPE IBM Plex Sans KR
+   LAYOUT 제목 위, 큰 트랙, 아래 조작줄과 설명; 그 아래 T/4 장면 모음과 관찰 포인트 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1222);--panel:light-dark(#f2f4f8,#151d31);--ink:light-dark(#121826,#eaeef6);--mute:light-dark(#596275,#9ba6bb);--line:light-dark(#d3d9e3,#2c3753);--grid:light-dark(#eaedf3,#19223b);--a:light-dark(#1d5fd8,#5c9dff);--b:light-dark(#d9302b,#ff6a62);--s:light-dark(#7a2cc9,#c49aff);--tint:light-dark(#f3ecfc,#221a3c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+header{padding:26px 0 6px}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.15;letter-spacing:-.02em;margin:0 0 8px}
+.lead{margin:0;color:var(--mute);max-width:62em}
+.ca{color:var(--a);font-weight:700}
+.cb{color:var(--b);font-weight:700}
+.cs{color:var(--s);font-weight:700}
+.fig{position:relative;height:clamp(400px,50vw,540px);margin-top:10px}
+.fig2{position:relative;height:500px;cursor:pointer}
+.fig>canvas,.fig2>canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 0 4px}
+.btn{min-height:50px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:17px;line-height:1;font-family:inherit;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:120px;justify-content:center}
+.btn svg{width:18px;height:18px;fill:currentColor;flex:none}
+.btn:focus-visible,input:focus-visible,.seg button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.time{margin-left:auto;font-size:clamp(28px,3.6vw,40px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.time small{font-size:16px;color:var(--mute);font-weight:400;margin-right:8px}
+.tl{position:relative;padding:6px 0 30px}
+.tl input{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;position:relative;z-index:1;cursor:pointer}
+.tl input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--s) var(--p,0%),var(--line) var(--p,0%))}
+.tl input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--s) var(--p,0%),var(--line) var(--p,0%))}
+.tl input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--ink)}
+.tl input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+.qt{position:absolute;left:12px;right:11px;top:36px;height:7px;background:linear-gradient(to right,var(--mute) 1px,transparent 1px) 0 0/calc(100% / 32) 100%;opacity:.55}
+.lb{position:absolute;left:12px;right:12px;top:44px;height:20px}
+.lb span{position:absolute;transform:translateX(-50%);font-size:14px;color:var(--mute);white-space:nowrap}
+.opts{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;padding:4px 0 8px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--ink);font-size:16px;line-height:1;font-family:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+.ck{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:16px}
+.ck input{width:20px;height:20px;margin:0;accent-color:var(--s)}
+.note{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:baseline;background:var(--panel);border-radius:16px;padding:16px 22px;margin:6px 0 0}
+.badge{font-weight:700;color:var(--s);white-space:nowrap;font-size:19px}
+.note p{margin:0;font-size:18px}
+#phase{grid-column:2;font-weight:600}
+#phase:empty{display:none}
+.snap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:28px;align-items:start;padding:36px 0 10px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 6px;font-size:15px;color:var(--mute)}
+.legend i{display:inline-block;width:26px;vertical-align:middle;margin-right:6px;border-top:3px solid}
+.pts{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.pts li{background:var(--panel);border-radius:14px;padding:14px 16px;font-size:16px}
+.pts b{display:block;font-size:17px;margin-bottom:2px}
+footer{padding:18px 0 34px;color:var(--mute);font-size:14px}
+@media(max-width:820px){.snap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.note{grid-template-columns:minmax(0,1fr)}#phase{grid-column:1}.time{margin-left:0;width:100%;order:-1}.btn{padding:0 12px}.fig2{height:430px}}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>정상파는 이렇게 만들어진다</h1>
+<p class="lead"><span class="ca">파동 A</span>는 왼쪽에서, <span class="cb">파동 B</span>는 오른쪽에서 출발해 서로를 향해 진행해요. 두 파동은 진폭 A, 파장 λ, 주기 T가 모두 같아요. <span class="cs">합성파</span>는 같은 위치에서 두 파동의 변위를 더한 결과예요. <b>T/4 앞으로</b> 버튼을 눌러 한 장면씩 넘겨 보세요.</p>
+</header>
+
+<div class="fig"><canvas id="cv" aria-label="파동 A, 파동 B, 합성파를 세 줄로 보여 주는 시뮬레이션 화면"></canvas></div>
+
+<div class="ctrl">
+<button class="btn" id="bReset" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="3" height="14"/><path d="M20 5v14L8 12z"/></svg>처음</button>
+<button class="btn" id="bBack" type="button"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg>T/4 뒤로</button>
+<button class="btn main" id="bPlay" type="button"><svg viewBox="0 0 24 24" id="icPlay"><path d="M7 4l13 8-13 8z"/></svg><span id="tPlay">재생</span></button>
+<button class="btn" id="bNext" type="button">T/4 앞으로<svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
+<div class="time" id="time"><small>시각</small>t = 0</div>
+</div>
+
+<div class="tl">
+<input type="range" id="tl" min="0" max="8" step="0.01" value="0" aria-label="시각 조절 막대">
+<div class="qt"></div>
+<div class="lb" id="lb"></div>
+</div>
+
+<div class="opts">
+<div class="seg" role="group" aria-label="재생 속도">
+<button type="button" data-p="6" aria-pressed="false">느리게</button>
+<button type="button" data-p="3" aria-pressed="true">보통</button>
+<button type="button" data-p="1.5" aria-pressed="false">빠르게</button>
+</div>
+<label class="ck"><input type="checkbox" id="oStop" checked>T/4마다 잠깐 멈춤</label>
+<label class="ck"><input type="checkbox" id="oNodes" checked>마디·배 표시</label>
+<label class="ck"><input type="checkbox" id="oOver" checked>합성파 칸에 A·B 겹쳐 보기</label>
+<label class="ck"><input type="checkbox" id="oCrest" checked>마루 표시</label>
+<label class="ck"><input type="checkbox" id="oEnv">진폭 범위(점선)</label>
+<label class="ck"><input type="checkbox" id="oDots">매질 입자</label>
+</div>
+
+<div class="note" aria-live="polite">
+<span class="badge" id="badge"></span>
+<p id="msg"></p>
+<p id="phase"></p>
+</div>
+
+<section class="snap">
+<div>
+<h2>T/4 간격으로 한눈에 보기</h2>
+<div class="legend"><span><i style="border-color:var(--a)"></i>파동 A</span><span><i style="border-color:var(--b)"></i>파동 B</span><span><i style="border-color:var(--s);border-top-width:5px"></i>합성파</span><span><i style="border-top:2px dashed var(--mute)"></i>마디</span></div>
+<p class="lead" style="font-size:15px;margin-bottom:8px">지금 시각이 속한 한 주기를 T/4씩 다섯 장면으로 쌓았어요. 지금 장면은 보라색 테두리로 표시돼요. 장면을 누르면 그 시각으로 이동해요.</p>
+<div class="fig2"><canvas id="cv2" aria-label="T/4 간격 다섯 장면을 위에서 아래로 쌓은 그림"></canvas></div>
+</div>
+<ul class="pts">
+<li><b>마디는 늘 멈춰 있다</b>마디(세로 점선)에서 파동 A와 B는 언제나 크기가 같고 방향이 반대예요. 그래서 합성파 변위는 어느 순간에나 0이에요.</li>
+<li><b>배는 2A로 진동한다</b>배는 이웃한 두 마디의 한가운데에 있고, 진폭 2A로 위아래로 진동해요. 이웃한 마디 사이 간격은 λ/2예요.</li>
+<li><b>T/4마다 모양이 바뀐다</b>0, T/2, T에는 합성파가 가장 크게 휘고, T/4와 3T/4에는 평평해요. T/2 뒤에는 위아래가 뒤집히고, T가 지나면 처음 모양으로 돌아와요.</li>
+<li><b>옆으로는 가지 않는다</b>두 파동은 T/4마다 λ/4(격자 한 칸)씩 이동하지만, 합성파의 마디와 배는 제자리에 머물러요.</li>
+</ul>
+</section>
+
+<footer>가정: 두 파동은 진폭·파장·주기가 같은 사인파이고, 화면 양 끝에서 계속 만들어져 들어와요. 화면 밖으로 나간 파동은 반사되지 않아요. 세로 격자 한 칸은 λ/4이고, 두 파동은 2T에 가운데에서 만나며 4T에 화면 전체가 정상파가 돼요. 키보드: 스페이스(재생/멈춤), ←·→(T/4 이동).</footer>
+</div>
+
+<script>
+{
+const L = 2, TMAX = 8, TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
+const cv = $('cv'), cv2 = $('cv2'), g = cv.getContext('2d'), g2 = cv2.getContext('2d');
+let t = 1.5, playing = false, hold = 0, anim = null, last = null, periodSec = 3, dirty = true;
+const opt = { stop: true, nodes: true, over: true, crest: true, env: false, dots: false };
+const C = {};
+const probe = document.createElement('span');
+probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+document.body.appendChild(probe);
+function readColors() {
+  for (const k of ['bg', 'panel', 'ink', 'mute', 'line', 'grid', 'a', 'b', 's', 'tint']) {
+    probe.style.color = 'var(--' + k + ')';
+    C[k] = getComputedStyle(probe).color;
+  }
+}
+const yA = (x, s) => (s > 0 && x <= -L + s) ? Math.sin(TAU * (x - s)) : 0;
+const yB = (x, s) => (s > 0 && x >= L - s) ? Math.sin(TAU * (x + s)) : 0;
+const onQ = s => Math.abs(s * 4 - Math.round(s * 4)) < 1e-6;
+function fmt(s) {
+  if (!onQ(s)) return s.toFixed(2) + 'T';
+  const n = Math.round(s * 4);
+  if (n === 0) return '0';
+  if (n % 4 === 0) return (n / 4 === 1 ? '' : n / 4) + 'T';
+  if (n % 2 === 0) return (n / 2 === 1 ? '' : n / 2) + 'T/2';
+  return (n === 1 ? '' : n) + 'T/4';
+}
+function fit(c, ctx) {
+  const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  return [r.width, r.height];
+}
+const F = (w, px) => w + ' ' + px + 'px "IBM Plex Sans KR","Malgun Gothic",sans-serif';
+function curve(ctx, X, x0, x1, f, cy, k, col, lw, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  const p0 = X(x0), p1 = X(x1), step = 1.5;
+  for (let p = p0; p <= p1 + 0.01; p += step) {
+    const x = x0 + (Math.min(p, p1) - p0) / (p1 - p0) * (x1 - x0);
+    const y = cy - f(x) * k;
+    p === p0 ? ctx.moveTo(Math.min(p, p1), y) : ctx.lineTo(Math.min(p, p1), y);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function hline(ctx, x0, x1, y, col, lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); }
+function vline(ctx, x, y0, y1, col, lw, dash) { ctx.save(); ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); ctx.restore(); }
+function dot(ctx, x, y, r, fill, stroke, lw) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = fill; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); } }
+function label(ctx, parts, x, y) {
+  let cx = x;
+  for (const [txt, col, w, px] of parts) { ctx.font = F(w, px); ctx.fillStyle = col; ctx.fillText(txt, cx, y); cx += ctx.measureText(txt).width; }
+}
+
+function drawMain() {
+  const [W, H] = fit(cv, g);
+  const narrow = W < 560, pl = narrow ? 12 : 24, pr = pl;
+  const X = x => pl + (x + L) / (2 * L) * (W - pl - pr);
+  const labH = 28, axisH = 44, gap = narrow ? 6 : 12;
+  const u = (H - axisH - 3 * labH - 2 * gap - 4) / 3.7, k = u * 0.36;
+  const tr = [];
+  let y = 4;
+  for (const h of [u, u, 1.7 * u]) { tr.push({ top: y + labH, h, cy: y + labH + h / 2 }); y += labH + h + gap; }
+  const [tA, tB, tS] = tr, bottom = tS.top + tS.h;
+  const ov = t - L;
+  g.textBaseline = 'middle';
+  for (let i = 0; i <= 16; i++) vline(g, X(-L + i / 4), tA.top, bottom, i % 4 === 0 ? C.line : C.grid, 1);
+  if (ov > 0) {
+    g.fillStyle = C.tint; g.fillRect(X(-ov), tS.top, X(ov) - X(-ov), tS.h);
+    const ly = tS.top - labH / 2, x0 = X(-ov), x1 = X(ov);
+    g.font = F(600, narrow ? 13 : 15);
+    const txt = '겹친 구간', tw = g.measureText(txt).width + 12;
+    hline(g, x0, x1, ly, C.s, 1.5); vline(g, x0, ly - 5, ly + 5, C.s, 1.5); vline(g, x1, ly - 5, ly + 5, C.s, 1.5);
+    if (x1 - x0 > tw + 6) { g.fillStyle = C.bg; g.fillRect(W / 2 - tw / 2, ly - 10, tw, 20); g.fillStyle = C.s; g.textAlign = 'center'; g.fillText(txt, W / 2, ly); g.textAlign = 'left'; }
+  }
+  for (const r of tr) hline(g, pl, W - pr, r.cy, C.mute, 1);
+  const fs = narrow ? 14 : 17, fs2 = narrow ? 13 : 15;
+  label(g, [['파동 A', C.a, 700, fs], [narrow ? '  →' : '  오른쪽으로 진행 →', C.mute, 400, fs2]], pl, tA.top - labH / 2);
+  label(g, [['파동 B', C.b, 700, fs], [narrow ? '  ←' : '  ← 왼쪽으로 진행', C.mute, 400, fs2]], pl, tB.top - labH / 2);
+  label(g, [['합성파', C.s, 700, fs], ['  = A + B', C.mute, 400, fs2]], pl, tS.top - labH / 2);
+  { const x0 = X(L - 1), x1 = X(L), ly = tA.top - labH / 2;
+    hline(g, x0, x1, ly, C.mute, 1.2); vline(g, x0, ly - 5, ly + 5, C.mute, 1.2); vline(g, x1, ly - 5, ly + 5, C.mute, 1.2);
+    g.font = F(600, fs2); const tw = g.measureText('λ').width + 10;
+    g.fillStyle = C.bg; g.fillRect((x0 + x1) / 2 - tw / 2, ly - 10, tw, 20);
+    g.fillStyle = C.mute; g.textAlign = 'center'; g.fillText('λ', (x0 + x1) / 2, ly); g.textAlign = 'left'; }
+  if (opt.nodes && ov >= 0) for (let n = -4; n <= 4; n++) { const x = n / 2; if (Math.abs(x) <= ov + 1e-9) vline(g, X(x), tA.top, bottom, C.ink, 1.2, [5, 5]); }
+  const fA = Math.min(L, -L + t), fB = Math.max(-L, L - t);
+  if (t > 0) {
+    curve(g, X, -L, fA, x => yA(x, t), tA.cy, k, C.a, 3.5, 1);
+    curve(g, X, fB, L, x => yB(x, t), tB.cy, k, C.b, 3.5, 1);
+  }
+  const arrow = (x, cy, dir, col) => { if (x < pl - 1 || x > W - pr + 1) return; g.fillStyle = col; g.beginPath(); g.moveTo(x + dir * 12, cy); g.lineTo(x, cy - 7); g.lineTo(x, cy + 7); g.closePath(); g.fill(); };
+  if (t > 0 && -L + t < L) arrow(X(-L + t), tA.cy, 1, C.a);
+  if (t > 0 && L - t > -L) arrow(X(L - t), tB.cy, -1, C.b);
+  if (opt.crest && t > 0) for (let m = -20; m <= 20; m++) {
+    const xa = t + 0.25 + m; if (xa >= -L && xa <= fA) dot(g, X(xa), tA.cy - k, 6, C.a, C.bg, 2);
+    const xb = 0.25 + m - t; if (xb <= L && xb >= fB) dot(g, X(xb), tB.cy - k, 6, C.b, C.bg, 2);
+  }
+  const sum = x => yA(x, t) + yB(x, t);
+  if (opt.over && t > 0) {
+    curve(g, X, -L, fA, x => yA(x, t), tS.cy, k, C.a, 2, .55);
+    curve(g, X, fB, L, x => yB(x, t), tS.cy, k, C.b, 2, .55);
+  }
+  if (opt.env && ov > 0) {
+    g.save(); g.setLineDash([6, 5]);
+    curve(g, X, -ov, ov, x => 2 * Math.abs(Math.sin(TAU * x)), tS.cy, k, C.s, 1.5, .7);
+    curve(g, X, -ov, ov, x => -2 * Math.abs(Math.sin(TAU * x)), tS.cy, k, C.s, 1.5, .7);
+    g.restore();
+  }
+  curve(g, X, -L, L, sum, tS.cy, k, C.s, 4.5, 1);
+  if (opt.dots) for (let i = 0; i <= 32; i++) { const x = -L + i / 8; dot(g, X(x), tS.cy - sum(x) * k, 4, C.ink); }
+  if (opt.nodes && ov >= 0) {
+    g.textAlign = 'center'; g.font = F(600, narrow ? 13 : 15);
+    for (let n = -4; n <= 4; n++) { const x = n / 2; if (Math.abs(x) <= ov + 1e-9) { dot(g, X(x), tS.cy, 6, C.bg, C.ink, 2.5); g.fillStyle = C.ink; g.fillText('마디', X(x), bottom + 13); } }
+    g.fillStyle = C.s;
+    for (let n = -4; n < 4; n++) { const x = n / 2 + 0.25; if (Math.abs(x) <= ov + 1e-9) g.fillText('배', X(x), bottom + 32); }
+    g.textAlign = 'left';
+  }
+}
+
+function snapStart() { return Math.min(Math.floor(t + 1e-6), TMAX - 1); }
+function drawSnap() {
+  const [W, H] = fit(cv2, g2);
+  const narrow = W < 520, lw = narrow ? 70 : 92, pr = 12, top = 4, rows = 5, rh = (H - top * 2) / rows;
+  const X = x => lw + (x + L) / (2 * L) * (W - lw - pr), k = rh * 0.2;
+  const t0 = snapStart(), cur = onQ(t) ? Math.round(t * 4) / 4 : null;
+  g2.textBaseline = 'middle';
+  for (let i = 0; i < rows; i++) {
+    const s = t0 + i / 4, y0 = top + i * rh, cy = y0 + rh / 2, ov = s - L, now = cur !== null && Math.abs(cur - s) < 1e-6;
+    if (now) { g2.fillStyle = C.tint; g2.strokeStyle = C.s; g2.lineWidth = 2; g2.beginPath(); g2.roundRect(2, y0 + 2, W - 4, rh - 4, 10); g2.fill(); g2.stroke(); }
+    else if (i % 2) { g2.fillStyle = C.panel; g2.globalAlpha = .6; g2.fillRect(0, y0, W, rh); g2.globalAlpha = 1; }
+    for (let j = 0; j <= 16; j++) vline(g2, X(-L + j / 4), y0 + 6, y0 + rh - 6, j % 4 ? C.grid : C.line, 1);
+    hline(g2, lw, W - pr, cy, C.mute, 1);
+    if (ov >= 0) for (let n = -4; n <= 4; n++) { const x = n / 2; if (Math.abs(x) <= ov + 1e-9) vline(g2, X(x), y0 + 4, y0 + rh - 4, C.mute, 1.2, [4, 4]); }
+    if (s > 0) {
+      curve(g2, X, -L, Math.min(L, -L + s), x => yA(x, s), cy, k, C.a, 1.8, .85);
+      curve(g2, X, Math.max(-L, L - s), L, x => yB(x, s), cy, k, C.b, 1.8, .85);
+    }
+    curve(g2, X, -L, L, x => yA(x, s) + yB(x, s), cy, k, C.s, 3.5, 1);
+    g2.font = F(700, narrow ? 14 : 16); g2.fillStyle = now ? C.s : C.ink;
+    g2.fillText('t = ' + fmt(s), 10, cy);
+  }
+}
+
+function caption() {
+  let b, m, p = '';
+  if (t <= 1e-6) { b = '시작'; m = '아직 두 파동이 출발하지 않았어요. 재생하거나 T/4 앞으로 버튼을 눌러 보세요.'; }
+  else if (t < L - 1e-6) { b = '① 다가가기'; m = '두 파동이 서로를 향해 다가가는 중이에요. 아직 만나지 않아서 합성파는 각 파동과 똑같아요. 두 파동은 T/4마다 λ/4(격자 한 칸)씩 이동해요.'; }
+  else if (t < 2 * L - 1e-6) { b = '② 겹치기 시작'; m = '2T에 가운데에서 만난 뒤, 겹친 구간(보라색 바탕)에서만 정상파가 생겨요. 겹친 구간은 T/4마다 양쪽으로 λ/4씩 넓어져요.'; }
+  else { b = '③ 정상파 완성'; m = '4T부터 화면 전체가 정상파예요. 파형이 옆으로 진행하지 않고 제자리에서 위아래로만 진동해요.'; }
+  if (t > L - 1e-6 && onQ(t)) {
+    const q = Math.round(t * 4) % 4, w = t < 2 * L - 1e-6 ? '겹친 구간에서 ' : '';
+    p = q === 0 ? '지금: ' + w + '두 파동의 모양이 똑같아서 합성파가 가장 크게 휘었어요(배의 변위 2A).'
+      : q === 2 ? '지금: ' + w + '두 파동의 모양이 다시 똑같아져 합성파가 가장 크게 휘었어요. T/2 전과 비교하면 위아래가 뒤집혔어요.'
+      : '지금: ' + w + '두 파동이 정확히 반대 모양이라 합성파가 평평해요. 하지만 매질이 멈춘 것이 아니라 배 위치의 입자가 가장 빠르게 움직이는 순간이에요.';
+  }
+  $('badge').textContent = b; $('msg').textContent = m; $('phase').textContent = p;
+}
+function ui() {
+  $('time').innerHTML = '<small>시각</small>t = ' + fmt(t);
+  const r = $('tl'); r.value = t; r.style.setProperty('--p', (t / TMAX * 100) + '%');
+  $('tPlay').textContent = playing ? '멈춤' : '재생';
+  $('icPlay').innerHTML = playing ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>' : '<path d="M7 4l13 8-13 8z"/>';
+  caption();
+}
+function draw() { drawMain(); drawSnap(); ui(); }
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+function goTo(target) {
+  playing = false; hold = 0;
+  target = Math.max(0, Math.min(TMAX, target));
+  if (reduce.matches) { t = target; anim = null; dirty = true; return; }
+  anim = { from: t, to: target, start: performance.now(), dur: 650 };
+}
+$('bNext').onclick = () => goTo((Math.floor(t * 4 + 1e-6) + 1) / 4);
+$('bBack').onclick = () => goTo((Math.ceil(t * 4 - 1e-6) - 1) / 4);
+$('bReset').onclick = () => { playing = false; anim = null; t = 0; dirty = true; };
+$('bPlay').onclick = () => {
+  anim = null;
+  if (playing) { playing = false; } else { if (t >= TMAX - 1e-6) t = 0; playing = true; hold = 0; }
+  dirty = true;
+};
+$('tl').addEventListener('input', e => { playing = false; anim = null; t = +e.target.value; dirty = true; });
+for (const btn of document.querySelectorAll('.seg button')) btn.onclick = () => {
+  periodSec = +btn.dataset.p;
+  for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', b === btn);
+};
+for (const [id, key] of [['oStop', 'stop'], ['oNodes', 'nodes'], ['oOver', 'over'], ['oCrest', 'crest'], ['oEnv', 'env'], ['oDots', 'dots']])
+  $(id).addEventListener('change', e => { opt[key] = e.target.checked; dirty = true; });
+cv2.addEventListener('click', e => {
+  const r = cv2.getBoundingClientRect(), row = Math.floor((e.clientY - r.top - 4) / ((r.height - 8) / 5));
+  if (row >= 0 && row < 5) goTo(snapStart() + row / 4);
+});
+document.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'TEXTAREA') return;
+  if (e.key === ' ') { e.preventDefault(); $('bPlay').click(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); $('bNext').click(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); $('bBack').click(); }
+});
+$('lb').innerHTML = Array.from({ length: TMAX + 1 }, (_, i) => '<span style="left:' + (i / TMAX * 100) + '%">' + (i === 0 ? '0' : (i === 1 ? '' : i) + 'T') + '</span>').join('');
+
+function frame(now) {
+  const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (anim) {
+    const p = Math.min(1, (now - anim.start) / anim.dur), e = p < .5 ? 2 * p * p : 1 - ((-2 * p + 2) ** 2) / 2;
+    t = anim.from + (anim.to - anim.from) * e;
+    if (p >= 1) { t = anim.to; anim = null; }
+    dirty = true;
+  } else if (playing) {
+    if (hold > 0) hold -= dt;
+    else {
+      const prev = t; t += dt / periodSec;
+      if (opt.stop) { const nb = Math.floor(prev * 4 + 1e-6) + 1; if (t * 4 >= nb - 1e-9) { t = nb / 4; hold = 0.9; } }
+      if (t >= TMAX) { t = TMAX; playing = false; }
+    }
+    dirty = true;
+  }
+  if (dirty) { dirty = false; draw(); }
+  requestAnimationFrame(frame);
+}
+readColors();
+const ro = new ResizeObserver(() => { dirty = true; });
+ro.observe(cv); ro.observe(cv2);
+const mo = new MutationObserver(() => { readColors(); dirty = true; });
+mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); dirty = true; });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; });
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
